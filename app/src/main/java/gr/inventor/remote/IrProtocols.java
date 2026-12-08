@@ -119,7 +119,7 @@ public final class IrProtocols {
         int[] s = new int[8];
         s[0] = m | (power ? 0x08 : 0) | ((fan & 3) << 4);
         s[1] = (temp - 16) & 0x0F;
-        s[2] = 0x20;  // φως οθόνης
+        s[2] = 0x20 | (power ? 0x40 : 0); // φως οθόνης + δεύτερο bit ενεργοποίησης (απαραίτητο σε πολλά Gree)
         s[3] = 0x50;
         s[4] = 0x00;
         s[5] = 0x20;
@@ -133,13 +133,15 @@ public final class IrProtocols {
 
     static int[] gree(int[] s) {
         Pattern p = new Pattern();
-        p.mark(9000).space(4500);
-        for (int k = 0; k < 4; k++) greeByte(p, s[k]);
-        int[] footer = {0, 1, 0};
-        for (int bit : footer) p.mark(620).space(bit == 1 ? 1600 : 540);
-        p.mark(620).space(19980);
-        for (int k = 4; k < 8; k++) greeByte(p, s[k]);
-        p.mark(620).space(19980);
+        for (int rep = 0; rep < 2; rep++) {      // δύο φορές για σιγουριά
+            p.mark(9000).space(4500);
+            for (int k = 0; k < 4; k++) greeByte(p, s[k]);
+            int[] footer = {0, 1, 0};
+            for (int bit : footer) p.mark(620).space(bit == 1 ? 1600 : 540);
+            p.mark(620).space(19980);
+            for (int k = 4; k < 8; k++) greeByte(p, s[k]);
+            p.mark(620).space(rep == 0 ? 40000 : 19980);
+        }
         return p.toArray();
     }
 

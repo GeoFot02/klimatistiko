@@ -16,6 +16,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class MainActivity extends Activity {
 
     private static final int BG = 0xFF0F172A, CARD = 0xFF1E293B, CHIP = 0xFF334155,
@@ -26,6 +29,7 @@ public class MainActivity extends Activity {
     private static final String[] FANS = {"Αυτόματο", "Χαμηλή", "Μεσαία", "Υψηλή"};
 
     private ConsumerIrManager ir;
+    private final ExecutorService irThread = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
     private int protocol, mode, temp, fan;
     private boolean isOn;
@@ -178,7 +182,7 @@ public class MainActivity extends Activity {
         }
         final boolean power = isOn;
         final int[] pattern = IrProtocols.build(protocol, power, mode, temp, fan);
-        new Thread(() -> {
+        irThread.execute(() -> {
             String msg;
             try {
                 ir.transmit(IrProtocols.CARRIER_HZ, pattern);
@@ -192,7 +196,7 @@ public class MainActivity extends Activity {
             }
             final String m = msg;
             runOnUiThread(() -> setStatus(m));
-        }).start();
+        });
     }
 
     private void save() {
