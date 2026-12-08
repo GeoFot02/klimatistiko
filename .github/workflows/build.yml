@@ -1,0 +1,41 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk Klimatistiko.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Klimatistiko-APK
+          path: Klimatistiko.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Klimatistiko.apk --title "Κλιματιστικό (τελευταία έκδοση)" --notes "Κατεβάστε το Klimatistiko.apk και ανοίξτε το στο κινητό."
+      - name: Store APK on apk branch
+        run: |
+          mkdir /tmp/apk && cp Klimatistiko.apk /tmp/apk/ && cd /tmp/apk
+          git init -q -b apk && git add Klimatistiko.apk
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" apk
